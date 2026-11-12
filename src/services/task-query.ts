@@ -18,6 +18,11 @@ export interface TaskQuery {
   parentId?: string
   /** 是否把笔记（kind=NOTE）也算进来；默认排除（笔记不属于任务域） */
   includeNotes?: boolean
+  /** 只看这段时间内的 dueDate（含两端，YYYY-MM-DD）；日历视图按当前网格取数用 */
+  from?: string
+  to?: string
+  /** 只返回没有 dueDate 的任务（页脚统计「无日期」用） */
+  undatedOnly?: boolean
   order?: SortOrder
   limit?: number
 }
@@ -64,6 +69,18 @@ export function queryTasks(todos: Todo[], query: TaskQuery = {}): Todo[] {
     default:
       list = list.filter(t => !t.completed)
   }
+
+  // 日期区间：dueDate 是 ISO 串，取前 10 位与 UI/CLI 的「本地日期」口径一致
+  if (query.from || query.to) {
+    list = list.filter(t => {
+      if (!t.dueDate) return false
+      const day = String(t.dueDate).slice(0, 10)
+      if (query.from && day < query.from) return false
+      if (query.to && day > query.to) return false
+      return true
+    })
+  }
+  if (query.undatedOnly) list = list.filter(t => !t.dueDate)
 
   if (query.search?.trim()) {
     const q = query.search.trim().toLowerCase()

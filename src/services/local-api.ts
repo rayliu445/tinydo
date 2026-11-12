@@ -187,6 +187,10 @@ function listTasks(q: Record<string, string>): LocalApiResponse {
   if (q.limit && (!Number.isFinite(limit) || limit <= 0)) {
     return fail(400, 'BAD_REQUEST', `limit 非法：${q.limit}`)
   }
+  // 日历面板按可见网格取数：from/to 为本地日期（含两端），undated=1 只取没有日期的
+  const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/
+  if (q.from && !DATE_ONLY.test(q.from)) return fail(400, 'BAD_REQUEST', `from 非法：${q.from}（用 YYYY-MM-DD）`)
+  if (q.to && !DATE_ONLY.test(q.to)) return fail(400, 'BAD_REQUEST', `to 非法：${q.to}（用 YYYY-MM-DD）`)
   const tasks = queryTasks(todos as Todo[], {
     view,
     search: q.search,
@@ -194,6 +198,9 @@ function listTasks(q: Record<string, string>): LocalApiResponse {
     tag: q.tag,
     parentId: q.parentId,
     includeNotes: q.includeNotes === '1',
+    from: q.from,
+    to: q.to,
+    undatedOnly: q.undated === '1',
     order: settings.settings.ui.sortOrder,
     limit: Math.min(limit, 1000),
   })
