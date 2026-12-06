@@ -45,11 +45,35 @@
 - `gitea-runner` 用户对 `/srv/tinydo-web` 有写权限；
 - 仓库里配了 Actions secret `CI_CLONE_TOKEN`（只读 token；Gitea 开了「必须登录才能看仓库」，
   匿名 clone 会被 401，所以 CI 用它检出代码）；
-- runner 标签是 `host`（host 执行器，有 node 22，没有 docker 权限，所以 CI 不 build 镜像）。
+- runner 标签是 `host`（host 执行器，有 node 22，没有 docker 权限，所以 CI 不 build 镜像）；
+- runner 的内存上限从 192M 放宽到 `MemoryHigh=1G / MemoryMax=1536M`
+  （drop-in：`/etc/systemd/system/gitea-runner.service.d/memory.conf`）。原来 192M 的软上限
+  会让 `npm ci` 一直卡在内存回收里（进程 D 状态、日志不推进），构建根本跑不完；
+- 服务器加了 2G swap（`/swapfile`，由 `swapfile.service` 开机挂载），给构建留余量，避免 OOM。
+
+一次完整的 CI 大约 70 秒（clone → npm ci → vite build → rsync → 健康检查）。
+
+### 把代码推到 Gitea
+
+仓库里已经加好远端（只差凭据）：
+
+```bash
+git push gitea main      # 用户名 liulei，密码用 Gitea 的访问令牌（不是登录密码）
+```
+
+令牌在 Gitea → 头像 → 设置 → 应用 → 生成令牌（勾选仓库读写）。想免输可以把凭据存进钥匙串：
+`git config --global credential.helper osxkeychain`。
 
 ## 手动部署（不依赖 CI）
 
-本地：
+> CI 只发布 `dist/`。**改 `deploy/nginx.conf` 不会自动生效**，需要手动推上去并重启容器：
+
+```bash
+scp deploy/nginx.conf root@<你的服务器IP>:/etc/tinydo/default.conf
+ssh root@<你的服务器IP> 'docker restart tinydo-web'
+```
+
+本地手动发版：
 
 ```bash
 npm ci
