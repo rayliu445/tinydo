@@ -1,5 +1,16 @@
 # TinyDo - 发布说明
 
+## v0.1.32（2026-12-06）—— iOS 主屏图标兜底（/apple-touch-icon.png）
+
+iOS 取主屏图标有两条路：页面里的 `<link rel="apple-touch-icon">`，以及**找不到时**去请求
+站点根目录的 `/apple-touch-icon.png`。之前只做了前者，根路径又没有这个文件（被 SPA 兜底
+成 index.html），一旦 iOS 走第二条路就会拿到 HTML → 主屏显示默认图标。
+
+现在两处都补上：根目录放 `apple-touch-icon.png` / `apple-touch-icon-precomposed.png`；
+图标本身也从「留白 + 圆角边框」改成**满版**（裁到图形本体），交给 iOS 自己套圆角。
+
+> 已经加到主屏的旧条目不会自动换图，要删掉重新添加。
+
 ## v0.1.31（2026-12-06）—— 修复 Web 版云同步拉取失败（下载地址不能换 Host）
 
 ### 修复
