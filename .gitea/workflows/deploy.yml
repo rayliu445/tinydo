@@ -21,6 +21,9 @@ concurrency:
 jobs:
   deploy:
     runs-on: host
+    env:
+      # Web 构建用不到 Electron 二进制，跳过它的 postinstall 下载（否则 CI 卡在几百 MB 的下载上）
+      ELECTRON_SKIP_BINARY_DOWNLOAD: "1"
     steps:
       - name: 检出代码
         env:
