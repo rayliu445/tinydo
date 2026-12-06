@@ -2,7 +2,7 @@
 #
 # 前提（服务器一次性配好，见 docs/WEB-DEPLOY.md）：
 #   - gitea-runner 用户对 /srv/tinydo-web 有写权限
-#   - Gitea 仓库可匿名读（CI 从 127.0.0.1:28777 clone，不带密钥）
+#   - 仓库里配了 Actions secret `CI_CLONE_TOKEN`（只读 token，用于检出代码）
 #   - tinydo-web 容器已跑起来（nginx 挂 /srv/tinydo-web）
 #
 # 不用 docker build：runner 没有 docker 组权限，只做「构建 → rsync」最省事也最快。
@@ -23,10 +23,20 @@ jobs:
     runs-on: host
     steps:
       - name: 检出代码
+        env:
+          CLONE_TOKEN: ${{ secrets.CI_CLONE_TOKEN }}
         run: |
           set -euo pipefail
           rm -rf /tmp/tinydo-ci
-          git clone --depth 1 "http://127.0.0.1:28777/${GITHUB_REPOSITORY}.git" /tmp/tinydo-ci
+          URL="http://127.0.0.1:28777/${GITHUB_REPOSITORY}.git"
+          if [ -n "${CLONE_TOKEN:-}" ]; then
+            # 用仓库 secret 里的只读 token 检出（Gitea 开了「必须登录才能看仓库」，
+            # 匿名 clone 会被 401）；token 走 credential helper，不出现在命令行/日志里
+            git -c credential.helper='!f() { test "$1" = get && echo username=oauth2 && echo "password=$CLONE_TOKEN"; }; f' \
+              clone --depth 1 "$URL" /tmp/tinydo-ci
+          else
+            git clone --depth 1 "$URL" /tmp/tinydo-ci
+          fi
 
       - name: 安装依赖并构建
         run: |

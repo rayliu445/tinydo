@@ -43,7 +43,8 @@
 前提（一次性，已配好）：
 
 - `gitea-runner` 用户对 `/srv/tinydo-web` 有写权限；
-- Gitea 仓库可匿名读（CI 从 `127.0.0.1:28777` clone）；
+- 仓库里配了 Actions secret `CI_CLONE_TOKEN`（只读 token；Gitea 开了「必须登录才能看仓库」，
+  匿名 clone 会被 401，所以 CI 用它检出代码）；
 - runner 标签是 `host`（host 执行器，有 node 22，没有 docker 权限，所以 CI 不 build 镜像）。
 
 ## 手动部署（不依赖 CI）
