@@ -22,6 +22,7 @@ const STREAM_TIMEOUT_MS = 60000
 // - Web dev：走同源 /tts-edge（vite proxy 转发并补全真客户端头，见 vite.config.ts）
 // - Capacitor 原生 / Web 生产：直连官方 wss（可能被风控拒绝，失败自动降级系统语音）
 import { Capacitor } from '@capacitor/core'
+import { sha256Digest } from '../crypto/sha'
 
 function isElectronEnv(): boolean {
   if (typeof window === 'undefined') return false
@@ -85,8 +86,8 @@ async function genSecMsGec(): Promise<string> {
   let ticks = Math.floor(Date.now() / 1000) + WIN_EPOCH
   ticks -= ticks % 300
   const str = `${ticks}0000000${TRUSTED_CLIENT_TOKEN}` // ticks × 1e7 = 秒级整数后拼 7 个 0
-  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(str))
-  return Array.from(new Uint8Array(buf))
+  const buf = await sha256Digest(new TextEncoder().encode(str))
+  return Array.from(buf)
     .map(b => b.toString(16).padStart(2, '0'))
     .join('')
     .toUpperCase()

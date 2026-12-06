@@ -10,6 +10,7 @@
 
 import type { CloudProvider } from './types'
 import { Capacitor, CapacitorHttp } from '@capacitor/core'
+import { hmacSha1 } from '../crypto/sha'
 
 // ============ 常量 ============
 
@@ -216,17 +217,6 @@ function urlsafeBase64(data: string | Uint8Array): string {
     ? btoa(unescape(encodeURIComponent(data)))
     : bytesToBase64(data)
   return binary.replace(/\+/g, '-').replace(/\//g, '_')
-}
-
-/** HMAC-SHA1 签名，返回二进制数组 */
-async function hmacSha1(key: string, data: string): Promise<Uint8Array> {
-  const encoder = new TextEncoder()
-  const cryptoKey = await crypto.subtle.importKey(
-    'raw', encoder.encode(key),
-    { name: 'HMAC', hash: 'SHA-1' },
-    false, ['sign'],
-  )
-  return new Uint8Array(await crypto.subtle.sign('HMAC', cryptoKey, encoder.encode(data)))
 }
 
 /** 生成 Qiniu 管理凭证 - 匹配 Qiniu SDK generateAccessToken */

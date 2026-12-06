@@ -1,5 +1,24 @@
 # TinyDo - 发布说明
 
+## v0.1.33（2026-12-06）—— 修复 HTTP 下七牛签名报 `crypto.subtle` undefined
+
+### 修复
+
+用 `http://<IP>:<端口>` 打开时，浏览器不认为这是安全上下文，`crypto.subtle` 不存在，
+七牛签名（HMAC-SHA1）直接抛：
+
+```
+undefined is not an object (evaluating 'crypto.subtle.importKey')
+```
+
+表现就是「测试连接」永远失败。（`localhost` 属于安全上下文，所以本地开发测不出来。）
+
+现在签名和 Edge TTS 的 SHA-256 都走同一层封装：有 `crypto.subtle` 就用平台的，
+没有就回退到纯 JS 实现（`src/services/crypto/sha.ts`），
+纯 JS 版本已用 Node `crypto` 对拍过 SHA-1 / SHA-256 / HMAC-SHA1 的多个用例。
+
+> 仍然建议上 HTTPS：HTTP 下 Service Worker 不可用（没有离线），同步密钥也是在明文通道里传的。
+
 ## v0.1.32（2026-12-06）—— iOS 主屏图标兜底（/apple-touch-icon.png）
 
 iOS 取主屏图标有两条路：页面里的 `<link rel="apple-touch-icon">`，以及**找不到时**去请求
