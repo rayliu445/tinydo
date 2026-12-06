@@ -17,3 +17,6 @@ release/
 Dida_test.csv
 # ZCode 会话产物
 .zcode/
+
+# 本地部署实况（含服务器地址，不提交）
+docs/WEB-DEPLOY.local.md
