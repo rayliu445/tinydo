@@ -1,11 +1,11 @@
 <template>
-  <div>
-    <!-- 周视图：宽屏 7 列；手机竖排成 7 天议程（7 列在 390px 下每列只有 ~45px，读不了） -->
-    <div class="grid grid-cols-1 sm:grid-cols-7 gap-1">
+  <div class="flex flex-col h-full min-h-0">
+    <!-- 周视图：7 天横向排列，列高撑满可视区 -->
+    <div class="grid grid-cols-7 gap-1 flex-1 min-h-0">
       <div
         v-for="day in weekDays"
         :key="day.dateStr"
-        class="border border-base-300 rounded-lg min-h-0 sm:min-h-[300px] transition-colors"
+        class="border border-base-300 rounded-lg min-h-0 transition-colors overflow-hidden flex flex-col"
         :class="{
           'bg-primary/5': day.isToday,
           'ring-2 ring-inset ring-primary bg-primary/10': dragOverDate === day.dateStr,
@@ -14,24 +14,23 @@
         @dragleave="clearDragOver(day.dateStr)"
         @drop.prevent="onDrop(day.dateStr)"
       >
-        <!-- 日期头：手机上横排一行（周X + 日期 + 条数），宽屏仍居中竖排 -->
+        <!-- 日期头 -->
         <div
-          class="flex sm:flex-col items-center sm:justify-center gap-2 sm:gap-0 px-3 sm:px-0 py-2 border-b border-base-300 cursor-pointer hover:bg-base-200"
+          class="text-center py-2 border-b border-base-300 cursor-pointer hover:bg-base-200 shrink-0"
           :class="{ 'bg-primary/10': day.isToday }"
           @click="$emit('add-todo', day.dateStr)"
         >
-          <div class="text-xs text-base-content/60 whitespace-nowrap">周{{ day.weekName }}</div>
+          <div class="text-xs text-base-content/60">{{ day.weekName }}</div>
           <div
-            class="text-base sm:text-lg font-bold w-7 h-7 sm:w-8 sm:h-8 flex items-center justify-center sm:mx-auto rounded-full shrink-0"
+            class="text-lg font-bold w-8 h-8 flex items-center justify-center mx-auto rounded-full"
             :class="{ 'bg-primary text-primary-content': day.isToday }"
           >
             {{ day.dayNum }}
           </div>
-          <div class="ml-auto sm:hidden text-xs text-base-content/40 whitespace-nowrap">{{ day.todos.length }} 项</div>
         </div>
 
         <!-- 任务列表 -->
-        <div class="p-1 flex flex-col gap-1">
+        <div class="p-1 flex flex-col gap-1 flex-1 min-h-0 overflow-y-auto">
           <div
             v-for="todo in day.todos"
             :key="todo.id"

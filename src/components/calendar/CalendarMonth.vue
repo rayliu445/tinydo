@@ -1,23 +1,23 @@
 <template>
-  <div>
+  <div class="flex flex-col h-full min-h-0">
     <!-- 星期头 -->
-    <div class="grid grid-cols-7 mb-2">
+    <div class="grid grid-cols-7 mb-2 shrink-0">
       <div
         v-for="day in weekDays"
         :key="day"
-        class="text-center text-[11px] sm:text-sm font-medium text-base-content/60 py-1 sm:py-2"
+        class="text-center text-sm font-medium text-base-content/60 py-2 shrink-0"
         :class="{ 'text-error': day === '日' || day === '六' }"
       >
         {{ day }}
       </div>
     </div>
 
-    <!-- 日期网格 -->
-    <div class="grid grid-cols-7 border border-base-300 rounded-lg overflow-hidden">
+    <!-- 日期网格：行等分剩余高度，把视口填满（不再只占上半屏） -->
+    <div class="flex-1 min-h-0 grid grid-cols-7 [grid-auto-rows:1fr] border border-base-300 rounded-lg overflow-hidden">
       <div
         v-for="(cell, index) in calendarCells"
         :key="index"
-        class="calendar-cell min-h-[52px] sm:min-h-[100px] border-b border-r border-base-300 p-0.5 sm:p-1 transition-colors cursor-pointer hover:bg-base-200"
+        class="calendar-cell min-h-0 border-b border-r border-base-300 p-1 transition-colors cursor-pointer hover:bg-base-200 overflow-hidden"
         :class="{
           'bg-base-200/50': !cell.isCurrentMonth,
           'bg-primary/5': cell.isToday,
@@ -31,7 +31,7 @@
         <!-- 日期 -->
         <div class="flex items-center justify-between mb-1">
           <span
-            class="text-[11px] sm:text-xs font-medium w-5 h-5 sm:w-6 sm:h-6 flex items-center justify-center rounded-full"
+            class="text-xs font-medium w-6 h-6 flex items-center justify-center rounded-full shrink-0"
             :class="{
               'text-base-content/40': !cell.isCurrentMonth,
               'bg-primary text-primary-content': cell.isToday,
@@ -43,29 +43,10 @@
 
         <!-- 任务列表 -->
         <div class="flex flex-col gap-0.5">
-          <!-- 窄屏：单元格只有 ~45px 宽，塞文字必然截成省略号 → 只显示优先级圆点，点开有日/周视图 -->
-          <div class="sm:hidden flex flex-wrap items-center gap-0.5">
-            <span
-              v-for="todo in cell.todos"
-              :key="'dot-' + todo.id"
-              class="w-1.5 h-1.5 rounded-full shrink-0"
-              :class="[getPriorityDotClass(todo.priority), todo.completed ? 'opacity-30' : '']"
-              @click.stop="onTodoClick(todo)"
-              @touchstart="longPress.start($event, todo)"
-              @touchmove="longPress.move($event)"
-              @touchend="longPress.end()"
-              @touchcancel="longPress.end()"
-            />
-            <span
-              v-if="cell.hasMore"
-              class="text-[9px] leading-none text-base-content/50"
-            >+{{ cell.total - 4 }}</span>
-          </div>
-
           <div
             v-for="todo in cell.todos"
             :key="todo.id"
-            class="calendar-chip hidden sm:flex text-xs px-1 py-0.5 rounded truncate items-center gap-1 cursor-grab active:cursor-grabbing hover:opacity-80"
+            class="calendar-chip text-xs px-1 py-0.5 rounded truncate flex items-center gap-1 cursor-grab active:cursor-grabbing hover:opacity-80"
             :class="[getPriorityClass(todo.priority), { 'opacity-40': draggingId === todo.id }]"
             draggable="true"
             @dragstart="onDragStart($event, todo.id)"
@@ -148,15 +129,6 @@ function onDrop(dateStr: string) {
 
 const weekDays = ['日', '一', '二', '三', '四', '五', '六']
 
-function getPriorityDotClass(priority?: number) {
-  switch (priority) {
-    case 5: return 'bg-red-500'
-    case 3: return 'bg-orange-500'
-    case 1: return 'bg-blue-500'
-    default: return 'bg-base-content/30'
-  }
-}
-
 function getPriorityClass(priority?: number) {
   if (!priority || priority === 0) return 'bg-base-300 text-base-content'
   switch (priority) {
@@ -213,7 +185,6 @@ const calendarCells = computed(() => {
       isCurrentMonth,
       isToday,
       todos: dayTodos.slice(0, 4), // 最多显示4个
-      total: dayTodos.length,
       hasMore: dayTodos.length > 4,
     })
 

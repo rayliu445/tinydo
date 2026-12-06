@@ -54,7 +54,7 @@
 
     <!-- 日历内容区域（移动端左右滑动切换上一/下一周期） -->
     <div
-      class="flex-1 overflow-y-auto p-2 sm:p-4"
+      class="flex-1 min-h-0 flex flex-col overflow-y-auto p-2 sm:p-4"
       @touchstart.passive="onSwipeStart"
       @touchend.passive="onSwipeEnd"
       @touchcancel.passive="onSwipeCancel"
