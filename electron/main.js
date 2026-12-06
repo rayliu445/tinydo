@@ -153,6 +153,9 @@ function createWindow(options = {}) {
       contextIsolation: true,
       // 允许渲染进程跨域调用七牛云 API（rs.qiniu.com / up.qiniup.com 未返回 CORS 头）
       webSecurity: false,
+      // 关窗后窗口只是隐藏（托盘常驻），渲染层要继续跑同步；
+      // 不开这个，隐藏窗口的定时器会被 Chromium 节流甚至暂停，云端改动拉不下来
+      backgroundThrottling: false,
       preload: path.join(__dirname, 'preload.js'),
     },
   })
@@ -250,6 +253,16 @@ function createWindow(options = {}) {
       info('SCRIPT_CHECK_ERR: ' + e.message)
     })
   }, 10000)
+
+  // macOS：点红叉只隐藏窗口、保留渲染进程（同步轮询继续跑），
+  // 否则窗口一关渲染进程就没了，云端改动要等下次开窗才同步（用户感知就是「重启才更新」）
+  mainWindow.on('close', (event) => {
+    if (process.platform === 'darwin' && !app.__tinydoQuitting) {
+      event.preventDefault()
+      mainWindow.hide()
+      info('Window hidden (renderer kept alive for sync)')
+    }
+  })
 
   mainWindow.on('closed', () => {
     info('Window closed')
@@ -822,6 +835,10 @@ app.whenReady().then(() => {
   app.on('activate', function () {
     if (BrowserWindow.getAllWindows().length === 0) createWindow()
   })
+})
+
+app.on('before-quit', function () {
+  app.__tinydoQuitting = true
 })
 
 app.on('will-quit', function () {

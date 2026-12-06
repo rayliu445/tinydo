@@ -37,6 +37,9 @@ const RS_API_BASE = DIRECT ? 'https://rs.qiniu.com' : '/qiniu-rs'
 /** 七牛上传 API 基址 */
 const UP_API_BASE = DIRECT ? 'https://up.qiniup.com' : '/qiniu-up'
 
+/** 七牛请求超时（ms）：防止挂起的请求把同步锁死 */
+const QINIU_TIMEOUT_MS = 45000
+
 /**
  * 跨平台请求封装：
  * - Capacitor 原生（iOS/Android）：走 CapacitorHttp（原生网络栈，绕过 CORS），
@@ -92,7 +95,15 @@ async function qiniuFetch(url: string, init?: RequestInit, responseType?: 'array
       },
     } as unknown as Response
   }
-  return fetch(url, init)
+  // 统一超时：网络抖动或电脑休眠唤醒后 fetch 可能永久挂起，
+  // 同步锁会一直停在 "in progress"，之后的轮询全部被跳过（表现为「只有重启才更新」）
+  const ctrl = new AbortController()
+  const timer = setTimeout(() => ctrl.abort(new Error(`七牛请求超时（${QINIU_TIMEOUT_MS}ms）`)), QINIU_TIMEOUT_MS)
+  try {
+    return await fetch(url, { ...init, signal: init?.signal ?? ctrl.signal })
+  } finally {
+    clearTimeout(timer)
+  }
 }
 
 /** 分片下载大小：64KB/片（base64 膨胀后约 85KB，规避超大响应问题） */
@@ -161,7 +172,14 @@ async function downloadFile(url: string): Promise<Uint8Array> {
     console.log('[Kodo] 下载成功（CapacitorHttp 一次性）:', buf.length, 'bytes')
     return buf
   }
-  const res = await fetch(url, { method: 'GET' })
+  const ctrl = new AbortController()
+  const timer = setTimeout(() => ctrl.abort(new Error(`下载超时（${QINIU_TIMEOUT_MS}ms）`)), QINIU_TIMEOUT_MS)
+  let res: Response
+  try {
+    res = await fetch(url, { method: 'GET', signal: ctrl.signal })
+  } finally {
+    clearTimeout(timer)
+  }
   if (!res.ok) throw new Error(`下载失败 (HTTP ${res.status})`)
   const buf = new Uint8Array(await res.arrayBuffer())
   if (buf.length === 0) throw new Error('下载内容为空')
@@ -277,12 +295,13 @@ export class KodoProvider implements CloudProvider {
     }
   }
 
-  private get objectKey(): string {
-    return `${this.config.basePath}/data.automerge`
+  /** 云文件 key：basePath + 传入的文件名（todos 与 ai-threads 是两个文件） */
+  private objectKeyFor(path: string): string {
+    return `${this.config.basePath}/${path}`
   }
 
-  private get entryURI(): string {
-    return encodedEntryURI(this.config.bucket, this.objectKey)
+  private entryURIFor(path: string): string {
+    return encodedEntryURI(this.config.bucket, this.objectKeyFor(path))
   }
 
   // ============ CloudProvider 接口实现 ============
@@ -358,7 +377,7 @@ export class KodoProvider implements CloudProvider {
       // 1. 获取文件元信息（含临时下载 url）。
       //    注意：rs.qiniu.com/get/ 返回的是文件元信息 JSON（含临时下载 url），
       //    真正的文件内容需要再请求 meta.url 获取，不能直接把 JSON 当文件内容。
-      const getPath = `/get/${this.entryURI}`
+      const getPath = `/get/${this.entryURIFor(path)}`
       const token = await buildAccessToken(getPath, this.config.accessKeyId, this.config.accessKeySecret)
       const res = await qiniuFetch(`${RS_API_BASE}${getPath}`, {
         method: 'GET',
@@ -407,9 +426,10 @@ export class KodoProvider implements CloudProvider {
 
   async write(path: string, data: Uint8Array): Promise<void> {
     try {
-      const uploadToken = await buildUploadToken(this.config.bucket, this.objectKey, this.config.accessKeyId, this.config.accessKeySecret)
+      const objectKey = this.objectKeyFor(path)
+      const uploadToken = await buildUploadToken(this.config.bucket, objectKey, this.config.accessKeyId, this.config.accessKeySecret)
       const base64Data = bytesToBase64(data)
-      const encodedKey = urlsafeBase64(this.objectKey)
+      const encodedKey = urlsafeBase64(objectKey)
 
       const res = await qiniuFetch(`${UP_API_BASE}/putb64/${data.length}/key/${encodedKey}`, {
         method: 'POST',
@@ -443,7 +463,7 @@ export class KodoProvider implements CloudProvider {
 
   async delete(path: string): Promise<void> {
     try {
-      const delPath = `/delete/${this.entryURI}`
+      const delPath = `/delete/${this.entryURIFor(path)}`
       const token = await buildAccessToken(delPath, this.config.accessKeyId, this.config.accessKeySecret)
       const res = await qiniuFetch(`${RS_API_BASE}${delPath}`, {
         method: 'POST',
@@ -458,7 +478,7 @@ export class KodoProvider implements CloudProvider {
 
   async exists(path: string): Promise<boolean> {
     try {
-      const statPath = `/stat/${this.entryURI}`
+      const statPath = `/stat/${this.entryURIFor(path)}`
       const token = await buildAccessToken(statPath, this.config.accessKeyId, this.config.accessKeySecret)
       const res = await qiniuFetch(`${RS_API_BASE}${statPath}`, {
         method: 'GET',
@@ -473,7 +493,7 @@ export class KodoProvider implements CloudProvider {
   watch(path: string, callback: (event: 'change' | 'delete') => void): () => void {
     const interval = window.setInterval(async () => {
       try {
-        const statPath = `/stat/${this.entryURI}`
+        const statPath = `/stat/${this.entryURIFor(path)}`
         const token = await buildAccessToken(statPath, this.config.accessKeyId, this.config.accessKeySecret)
         const res = await qiniuFetch(`${RS_API_BASE}${statPath}`, {
           method: 'GET',

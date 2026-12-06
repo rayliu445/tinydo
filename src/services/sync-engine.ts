@@ -25,6 +25,8 @@ export class SyncEngine {
   // 重入锁：防止 autoSync / watch / scheduleWrite 并发触发多个 syncNow 叠加执行
   // （叠加的全量查询 + 全量重插 + export + 上传会让 GC 追不上，堆内存持续膨胀）
   private _syncing = false
+  private _syncingSince = 0
+  private _lastFocusSync = 0
 
   // 防抖：500ms 内多次写入只触发一次
   private pendingWrite = false
@@ -55,6 +57,19 @@ export class SyncEngine {
         this.state.isOnline = false
         this.state.status = 'offline'
         this.notifyState()
+      })
+
+      // 休眠唤醒 / 切回标签页 / 回到 App：立刻补一次同步，不用等下一个 30s 周期
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible' && this.config.enabled) {
+          this.syncNow().catch(console.error)
+        }
+      })
+      window.addEventListener('focus', () => {
+        if (!this.config.enabled) return
+        if (Date.now() - this._lastFocusSync < 10_000) return
+        this._lastFocusSync = Date.now()
+        this.syncNow().catch(console.error)
       })
     }
   }
@@ -130,6 +145,13 @@ export class SyncEngine {
     // （watch 轮询 / autoSync 定时器 / scheduleWrite 可能同时触发 syncNow，
     //   直接跳过会让用户的修改延迟到下一个 autoSync 周期才推送）
     if (this._syncing) {
+      // 看门狗：请求挂起（休眠唤醒 / 网络切换）时 _syncing 会一直为 true，
+      // 后续轮询全部被跳过 → 只能重启 App 才恢复。超过 90s 视为僵死，强制放行。
+      const hungMs = Date.now() - this._syncingSince
+      if (hungMs > 90_000) {
+        console.warn(`[SyncEngine] 上次同步已挂起 ${Math.round(hungMs / 1000)}s，强制重置同步锁`)
+        this._syncing = false
+      } else {
       if (this.writeTimer === null) {
         this.writeTimer = window.setTimeout(async () => {
           this.writeTimer = null
@@ -144,8 +166,10 @@ export class SyncEngine {
         duration: 0,
         error: 'Sync already in progress',
       }
+      }
     }
     this._syncing = true
+    this._syncingSince = Date.now()
 
     const startTime = Date.now()
     this.state.status = 'syncing'
