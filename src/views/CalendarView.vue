@@ -2,12 +2,12 @@
   <div class="flex flex-col h-full overflow-hidden" :style="{ backgroundColor: 'var(--bg-app)' }">
     <!-- 页面头部 -->
     <div
-      class="flex items-center justify-between px-6 h-14 border-b flex-shrink-0"
+      class="flex items-center justify-between gap-2 px-3 sm:px-6 h-14 border-b flex-shrink-0"
       :style="{ borderColor: 'var(--border-color)', backgroundColor: 'var(--bg-card)' }"
     >
-      <div class="flex items-center gap-2">
+      <div class="flex items-center gap-1 sm:gap-2 min-w-0">
         <button
-          class="px-3 py-1.5 text-sm rounded-lg transition-all duration-150"
+          class="shrink-0 px-2.5 sm:px-3 py-1.5 text-xs sm:text-sm rounded-lg transition-all duration-150 whitespace-nowrap"
           :style="{
             backgroundColor: 'var(--bg-hover)',
             color: 'var(--text-primary)',
@@ -15,42 +15,51 @@
           @click="goToday"
         >今天</button>
         <button
-          class="icon-btn w-7 h-7 flex items-center justify-center rounded-lg"
+          class="icon-btn shrink-0 w-7 h-7 flex items-center justify-center rounded-lg"
           :style="{ color: 'var(--text-secondary)' }"
           @click="prevPeriod"
         >
           <AppIcon name="chevronLeft" :size="16" />
         </button>
         <button
-          class="icon-btn w-7 h-7 flex items-center justify-center rounded-lg"
+          class="icon-btn shrink-0 w-7 h-7 flex items-center justify-center rounded-lg"
           :style="{ color: 'var(--text-secondary)' }"
           @click="nextPeriod"
         >
           <AppIcon name="chevronRight" :size="16" />
         </button>
-        <h2 class="text-lg font-semibold ml-2" :style="{ color: 'var(--text-primary)' }">{{ headerTitle }}</h2>
+        <h2
+          class="text-sm sm:text-lg font-semibold ml-1 sm:ml-2 truncate whitespace-nowrap"
+          :style="{ color: 'var(--text-primary)' }"
+        >{{ headerTitle }}</h2>
       </div>
-      <div class="flex bg-gray-100 dark:bg-gray-800 rounded-lg p-0.5">
+      <div class="flex shrink-0 bg-gray-100 dark:bg-gray-800 rounded-lg p-0.5">
         <button
-          class="px-3 py-1.5 text-xs font-medium rounded-md transition-all duration-150"
+          class="px-2 sm:px-3 py-1.5 text-xs font-medium rounded-md transition-all duration-150"
           :style="getViewBtnStyle('month')"
           @click="viewMode = 'month'"
         >月</button>
         <button
-          class="px-3 py-1.5 text-xs font-medium rounded-md transition-all duration-150"
+          class="px-2 sm:px-3 py-1.5 text-xs font-medium rounded-md transition-all duration-150"
           :style="getViewBtnStyle('week')"
           @click="viewMode = 'week'"
         >周</button>
         <button
-          class="px-3 py-1.5 text-xs font-medium rounded-md transition-all duration-150"
+          class="px-2 sm:px-3 py-1.5 text-xs font-medium rounded-md transition-all duration-150"
           :style="getViewBtnStyle('day')"
           @click="viewMode = 'day'"
         >日</button>
       </div>
     </div>
 
-    <!-- 日历内容区域 -->
-    <div class="flex-1 overflow-y-auto p-4">
+    <!-- 日历内容区域（移动端左右滑动切换上一/下一周期） -->
+    <div
+      class="flex-1 overflow-y-auto p-2 sm:p-4"
+      @touchstart.passive="onSwipeStart"
+      @touchend.passive="onSwipeEnd"
+      @touchcancel.passive="onSwipeCancel"
+      @click.capture="onContentClickCapture"
+    >
 
     <!-- 视图切换 -->
     <CalendarMonth
@@ -276,6 +285,47 @@ function nextPeriod() {
 
 function goToday() {
   currentDate.value = new Date()
+}
+
+// ============ 移动端左右滑动切换周期 ============
+// 判定：横向位移 > 60px 且明显大于纵向位移（避免和上下滚动抢）
+// 滑完补一次 click 抑制：防止松手时落在日期格上把「添加任务」弹出来
+let swipeStartX = 0
+let swipeStartY = 0
+let swipeActive = false
+let suppressClickUntil = 0
+
+function onSwipeStart(e: TouchEvent) {
+  if (e.touches.length !== 1) {
+    swipeActive = false
+    return
+  }
+  swipeStartX = e.touches[0].clientX
+  swipeStartY = e.touches[0].clientY
+  swipeActive = true
+}
+
+function onSwipeEnd(e: TouchEvent) {
+  if (!swipeActive) return
+  swipeActive = false
+  const t = e.changedTouches[0]
+  if (!t) return
+  const dx = t.clientX - swipeStartX
+  const dy = t.clientY - swipeStartY
+  if (Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy) * 1.5) return
+  suppressClickUntil = Date.now() + 500
+  if (dx < 0) nextPeriod()
+  else prevPeriod()
+}
+
+function onSwipeCancel() {
+  swipeActive = false
+}
+
+function onContentClickCapture(e: MouseEvent) {
+  if (Date.now() >= suppressClickUntil) return
+  e.preventDefault()
+  e.stopPropagation()
 }
 
 function selectDate(dateStr: string) {
