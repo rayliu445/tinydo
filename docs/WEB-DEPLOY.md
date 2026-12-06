@@ -27,13 +27,18 @@
         ├─ 云同步 ─→ /qiniu-rs  ─┐
         ├─ 上传   ─→ /qiniu-up  ─┼→ 七牛云 Kodo（签名在浏览器里算）
         │                        │
-        ├─ 下载   ─→ 直连桶域名  ┘   （七牛下载带 CORS，不能反代：它是按 Host 分发的）
+        ├─ 下载   ─→ 直连桶域名  ┘   （七牛下载带 CORS；直连失败才回退反代）
+        │      └─ 回退 ─→ /qiniu-dl/<原host>/<路径>（保留 Host、去掉 Referer）
         └─ 朗读   ─→ /tts-edge   → 微软 Edge TTS（补客户端头，可选）
 ```
 
 七牛的 rs/up 接口不返回 CORS 头、微软会对直连的 WebSocket 打分，所以这两类走同源反代。
-**下载不能走反代**：七牛的下载地址是按 Host 头选桶的，反代后 Host 变成反代地址，
-实测会返回 `404 {"error":"no such domain"}`，同步永远拉不下来。
+
+**下载要小心两件事**：七牛按 Host 头选桶（换成反代地址会 `404 no such domain`），
+而且桶若开了防盗链，浏览器带的 Referer 会被 `403`。所以策略是「先直连桶域名，
+失败再走 `/qiniu-dl/<原host>/<路径>`」，反代保留原 Host、去掉 Referer。
+这条回退路由只放行七牛域名后缀（`*.qbox.me` / `*.clouddn.com` / `*.qnssl.com` /
+`*.qiniudn.com`），绑了自定义域名的话要把它加进 `deploy/nginx.conf` 的 map。
 
 ## 日常更新（推荐：走 Gitea CI）
 

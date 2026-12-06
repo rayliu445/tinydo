@@ -388,14 +388,23 @@ export class KodoProvider implements CloudProvider {
         throw new Error('云端元信息缺少下载地址 (meta.url)')
       }
 
-      // 2. 下载文件内容：直接请求 rs 返回的签名下载地址（桶绑定的域名）。
+      // 2. 下载文件内容：优先直接请求 rs 返回的签名下载地址（桶绑定的域名）。
       //    - 七牛下载响应自带 access-control-allow-origin: *，浏览器可直连；
-      //    - 【不要】改写成同源 /qiniu-dl 代理：七牛下载按 Host 头分发，
-      //      代理后 Host 变成反代地址，线上实测直接 404 {"error":"no such domain"}，
-      //      同步拉取会永久失败。
+      //    - 【不能】把 host 换成反代地址：七牛下载按 Host 头选桶，
+      //      换了 Host 线上实测直接 404 {"error":"no such domain"}。
+      //    - 桶若开了「防盗链」，浏览器带的 Referer 会被 403，这时回退到同源反代
+      //      /qiniu-dl/<原host>/<路径>（反代保留原 Host、去掉 Referer）。
       //    统一强制 https（iOS ATS 默认拦截 http 明文请求）。
       const dlUrl = meta.url.replace(/^http:/, 'https:')
-      const bytes = await downloadFile(dlUrl)
+      let bytes: Uint8Array
+      try {
+        bytes = await downloadFile(dlUrl)
+      } catch (err) {
+        if (DIRECT) throw err
+        const viaProxy = dlUrl.replace(/^https:\/\/([^/]+)/, '/qiniu-dl/$1')
+        console.warn('[Kodo] 直连下载失败，回退同源反代:', err)
+        bytes = await downloadFile(viaProxy)
+      }
       console.log('[Kodo] read: 成功读取云端文件', bytes.length, 'bytes')
       return bytes
     } catch (err) {
