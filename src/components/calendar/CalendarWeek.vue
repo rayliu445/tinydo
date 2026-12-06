@@ -34,12 +34,17 @@
           <div
             v-for="todo in day.todos"
             :key="todo.id"
-            class="text-xs px-1.5 py-1 rounded cursor-grab active:cursor-grabbing hover:opacity-80 flex items-center gap-1"
+            class="calendar-chip text-xs px-1.5 py-1 rounded cursor-grab active:cursor-grabbing hover:opacity-80 flex items-center gap-1"
             :class="[getPriorityClass(todo.priority), { 'opacity-40': draggingId === todo.id }]"
             draggable="true"
             @dragstart="onDragStart($event, todo.id)"
             @dragend="onDragEnd"
-            @click.stop="$emit('toggle-todo', todo.id)"
+            @click.stop="onTodoClick(todo)"
+            @contextmenu.prevent.stop="onTodoContextMenu($event, todo)"
+            @touchstart="longPress.start($event, todo)"
+            @touchmove="longPress.move($event)"
+            @touchend="longPress.end()"
+            @touchcancel="longPress.end()"
           >
             <span :class="{ 'line-through': todo.completed }" class="truncate">
               {{ todo.title }}
@@ -60,6 +65,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import type { Todo } from '../../stores/todo'
+import { useLongPress } from '../../composables/useLongPress'
 
 const props = defineProps<{
   currentDate: Date
@@ -71,7 +77,22 @@ const emit = defineEmits<{
   (e: 'add-todo', dateStr: string): void
   (e: 'toggle-todo', id: string): void
   (e: 'move-todo', todoId: string, dateStr: string): void
+  (e: 'todo-menu', payload: { todo: Todo; x: number; y: number }): void
 }>()
+
+// 触屏长按 = 右键：Safari 长按不派发 contextmenu，只能自己数秒
+const longPress = useLongPress<Todo>((todo, point) => {
+  emit('todo-menu', { todo, x: point.x, y: point.y })
+})
+
+function onTodoClick(todo: Todo) {
+  if (longPress.shouldIgnoreClick()) return
+  emit('toggle-todo', todo.id)
+}
+
+function onTodoContextMenu(e: MouseEvent, todo: Todo) {
+  emit('todo-menu', { todo, x: e.clientX, y: e.clientY })
+}
 
 // 拖拽改期：任务条目可拖动，日列（含日期头与空白区）为放置目标（桌面端 HTML5 DnD）
 const draggingId = ref<string | null>(null)
@@ -159,3 +180,12 @@ const weekDays = computed(() => {
   return days
 })
 </script>
+
+<style scoped>
+/* 长按出菜单：关掉 iOS 的文字选择 / 系统长按菜单，避免和我们的菜单打架 */
+.calendar-chip {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+</style>

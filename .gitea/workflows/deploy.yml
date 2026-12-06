@@ -1,0 +1,48 @@
+# Gitea Actions：推 main 就构建并发布到本机站点目录
+#
+# 前提（服务器一次性配好，见 docs/WEB-DEPLOY.md）：
+#   - gitea-runner 用户对 /srv/tinydo-web 有写权限
+#   - Gitea 仓库可匿名读（CI 从 127.0.0.1:28777 clone，不带密钥）
+#   - tinydo-web 容器已跑起来（nginx 挂 /srv/tinydo-web）
+#
+# 不用 docker build：runner 没有 docker 组权限，只做「构建 → rsync」最省事也最快。
+
+name: Deploy Web
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: tinydo-web-deploy
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: host
+    steps:
+      - name: 检出代码
+        run: |
+          set -euo pipefail
+          rm -rf /tmp/tinydo-ci
+          git clone --depth 1 "http://127.0.0.1:28777/${GITHUB_REPOSITORY}.git" /tmp/tinydo-ci
+
+      - name: 安装依赖并构建
+        run: |
+          set -euo pipefail
+          cd /tmp/tinydo-ci
+          npm ci --no-audit --no-fund
+          npm run build
+
+      - name: 发布到站点目录
+        run: |
+          set -euo pipefail
+          rsync -a --delete /tmp/tinydo-ci/dist/ /srv/tinydo-web/
+
+      - name: 健康检查
+        run: |
+          set -euo pipefail
+          curl -fsS -o /dev/null http://127.0.0.1/manifest.webmanifest
+          curl -fsS -o /dev/null http://127.0.0.1/sw.js
+          echo "✅ 站点已更新"

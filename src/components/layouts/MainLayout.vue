@@ -307,9 +307,11 @@ function handleAddTask() {
 const isSearchView = computed(() => route.path === '/' && route.query.view === 'search')
 
 // 详情面板是否显示：仅任务/笔记列表视图（收集箱/今天/最近7天/已完成/笔记）显示；
-// 设置/日历/四象限/搜索为独立页面，不显示详情面板
+// 设置/四象限/搜索为独立页面，不显示详情面板
+// 日历：默认不占位，但从日历条目的右键菜单点「编辑」时要把面板放出来
 const showDetailPanel = computed(() => {
-  if (route.path === '/settings' || route.path === '/calendar' || route.path === '/matrix') return false
+  if (route.path === '/settings' || route.path === '/matrix') return false
+  if (route.path === '/calendar') return !!selectedTodoId.value
   if (route.path === '/completed' || route.path === '/notes') return true
   if (route.path === '/') {
     const view = route.query.view as string | undefined

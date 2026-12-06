@@ -18,8 +18,13 @@ export const contextMenu = reactive({
 })
 
 export function showContextMenu(e: MouseEvent, items: ContextMenuItem[]) {
-  contextMenu.x = e.clientX
-  contextMenu.y = e.clientY
+  showContextMenuAt(e.clientX, e.clientY, items)
+}
+
+/** 按坐标弹菜单（触屏长按没有 MouseEvent，用记下来的触点坐标） */
+export function showContextMenuAt(x: number, y: number, items: ContextMenuItem[]) {
+  contextMenu.x = x
+  contextMenu.y = y
   contextMenu.items = items
   contextMenu.visible = true
 }

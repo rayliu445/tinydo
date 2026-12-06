@@ -61,6 +61,7 @@
       @add-todo="handleQuickAdd"
       @toggle-todo="handleToggleTodo"
       @move-todo="handleMoveTodo"
+      @todo-menu="handleTodoMenu"
     />
     <CalendarWeek
       v-else-if="viewMode === 'week'"
@@ -70,6 +71,7 @@
       @add-todo="handleQuickAdd"
       @toggle-todo="handleToggleTodo"
       @move-todo="handleMoveTodo"
+      @todo-menu="handleTodoMenu"
     />
     <CalendarDay
       v-else
@@ -77,6 +79,7 @@
       :todos="taskTodos"
       @add-todo="handleQuickAdd"
       @toggle-todo="handleToggleTodo"
+      @todo-menu="handleTodoMenu"
     />
 
     <!-- 快速添加任务弹窗 -->
@@ -161,10 +164,11 @@ import CalendarMonth from '../components/calendar/CalendarMonth.vue'
 import CalendarWeek from '../components/calendar/CalendarWeek.vue'
 import CalendarDay from '../components/calendar/CalendarDay.vue'
 import AppIcon from '../components/icons/AppIcon.vue'
+import { showContextMenuAt, type ContextMenuItem } from '../stores/context-menu'
 
 const todoStore = useTodoStore()
 const { todos } = storeToRefs(todoStore)
-const { fetchTodos, addTodo, toggleTodo } = todoStore
+const { fetchTodos, addTodo, toggleTodo, removeTodo, openDetail } = todoStore
 
 // 日历只展示任务，笔记（kind=NOTE）不参与
 const taskTodos = computed(() => todos.value.filter(t => t.kind !== 'NOTE'))
@@ -302,6 +306,36 @@ function handleQuickAdd(dateStr: string) {
 
 function handleToggleTodo(id: string) {
   toggleTodo(id)
+}
+
+// 日历条目右键 / 长按：和列表页同一套操作（编辑打开右侧详情面板）
+function handleTodoMenu(payload: { todo: Todo; x: number; y: number }) {
+  const todo = payload.todo
+  const items: ContextMenuItem[] = [
+    {
+      label: '编辑',
+      icon: 'edit',
+      handler: () => openDetail(todo.id),
+    },
+    {
+      label: todo.completed ? '标记未完成' : '标记完成',
+      icon: 'star',
+      handler: () => toggleTodo(todo.id),
+    },
+    {
+      label: '删除',
+      icon: 'delete',
+      danger: true,
+      handler: () => deleteTodo(todo.id),
+    },
+  ]
+  showContextMenuAt(payload.x, payload.y, items)
+}
+
+async function deleteTodo(id: string) {
+  if (confirm('确定要删除这个任务吗？')) {
+    await removeTodo(id)
+  }
 }
 
 // 拖拽改期：只替换日期部分，保留原时间/时区（带时间的任务跨天拖动不丢时刻）

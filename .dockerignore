@@ -1,0 +1,12 @@
+node_modules
+dist
+dist-electron
+.git
+.history
+.zcode
+ios
+android
+release
+docs
+*.log
+.DS_Store

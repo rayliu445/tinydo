@@ -36,7 +36,13 @@
         <div
           v-for="todo in dayInfo.todos"
           :key="todo.id"
-          class="flex items-center gap-3 p-3 hover:bg-base-200 transition-colors"
+          class="calendar-row flex items-center gap-3 p-3 hover:bg-base-200 transition-colors"
+          @contextmenu.prevent="onRowContextMenu($event, todo)"
+          @touchstart="longPress.start($event, todo)"
+          @touchmove="longPress.move($event)"
+          @touchend="longPress.end()"
+          @touchcancel="longPress.end()"
+          @click.capture="onRowClickCapture"
         >
           <input
             type="checkbox"
@@ -73,6 +79,7 @@
 import { ref, computed } from 'vue'
 import { useTodoStore } from '../../stores/todo'
 import type { Todo } from '../../stores/todo'
+import { useLongPress } from '../../composables/useLongPress'
 
 const props = defineProps<{
   currentDate: Date
@@ -82,7 +89,24 @@ const props = defineProps<{
 const emit = defineEmits<{
   (e: 'add-todo', dateStr: string): void
   (e: 'toggle-todo', id: string): void
+  (e: 'todo-menu', payload: { todo: Todo; x: number; y: number }): void
 }>()
+
+// 触屏长按 = 右键：与月/周视图一致的口径
+const longPress = useLongPress<Todo>((todo, point) => {
+  emit('todo-menu', { todo, x: point.x, y: point.y })
+})
+
+function onRowContextMenu(e: MouseEvent, todo: Todo) {
+  emit('todo-menu', { todo, x: e.clientX, y: e.clientY })
+}
+
+// 长按刚出过菜单：吞掉松手时落到复选框上的这次 click，别顺手把任务标完成
+function onRowClickCapture(e: MouseEvent) {
+  if (!longPress.shouldIgnoreClick()) return
+  e.preventDefault()
+  e.stopPropagation()
+}
 
 const todoStore = useTodoStore()
 
@@ -143,3 +167,12 @@ async function handleAddTodo() {
   newTodoPriority.value = 0
 }
 </script>
+
+<style scoped>
+/* 长按出菜单：关掉 iOS 的文字选择 / 系统长按菜单，避免和我们的菜单打架 */
+.calendar-row {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+</style>

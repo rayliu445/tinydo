@@ -71,9 +71,10 @@ npm run selftest:agent    # 顺带跑 tinydo-agent 的两套端到端（需克�
 | 🖥️ Windows | `.exe` (Portable) | Electron 30 |
 | 📱 iOS | `.ipa` (Sideloadly 侧载) | Capacitor 8（未签名，免费侧载） |
 | 📱 Android | `.apk` | Capacitor 8 |
-| 🌐 Web | 浏览器直接访问 | Vite 2 |
+| 🌐 Web | 浏览器直接访问（可加 iOS 主屏） | Vite 2 + PWA |
 
-完整安装指南请查看 [docs/INSTALL.md](docs/INSTALL.md)。
+完整安装指南请查看 [docs/INSTALL.md](docs/INSTALL.md)；Web 版自部署见
+[docs/WEB-DEPLOY.md](docs/WEB-DEPLOY.md)（nginx / Docker / Gitea Actions 都已带）。
 
 ### macOS 首次安装说明
 

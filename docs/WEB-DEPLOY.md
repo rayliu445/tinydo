@@ -1,0 +1,128 @@
+# TinyDo Web 版部署
+
+> 目标：把 Web 版挂到自己的服务器上，iPhone 用 Safari「添加到主屏幕」当 App 用。
+> 数据仍然在**浏览器本地**（IndexedDB），多端靠七牛云 Kodo 同步，服务端不存任务。
+
+## 现在跑在哪
+
+| 项目 | 值 |
+|------|-----|
+| 服务器 | `<你的服务器IP>`（Ubuntu 22.04，Docker 29） |
+| 容器 | `tinydo-web`（`nginx:1.27-alpine`，映射 `80:80`） |
+| 站点目录 | `/srv/tinydo-web`（CI 把 `dist/` rsync 到这里） |
+| nginx 配置 | `/etc/tinydo/default.conf`（仓库里的 `deploy/nginx.conf`） |
+| compose 文件 | `/opt/tinydo/docker-compose.yml` |
+| 对外地址 | `http://<你的服务器IP>/`（**需要先在腾讯云安全组放行 80 端口**） |
+
+> ⚠️ 腾讯云默认只放行了 22 / 28777（Gitea）/ 19423（面板）等端口，
+> 80 和 443 目前是关的。控制台 → 轻量应用服务器/云服务器 → 防火墙（安全组）→ 添加规则，
+> 放行 TCP 80（以后要 HTTPS 再放行 443），保存即生效，不用重启任何东西。
+
+## 架构（为什么不需要后端）
+
+```
+浏览器（IndexedDB + sql.js） ──静态文件── nginx(tinydo-web)
+        │
+        ├─ 云同步 ─→ /qiniu-rs  ─┐
+        ├─ 上传   ─→ /qiniu-up  ─┼→ 七牛云 Kodo（签名在浏览器里算）
+        ├─ 下载   ─→ /qiniu-dl  ─┘
+        └─ 朗读   ─→ /tts-edge   → 微软 Edge TTS（补客户端头，可选）
+```
+
+七牛接口不返回 CORS 头、微软会对直连的 WebSocket 打分，所以浏览器端统一走同源路径，
+由 nginx 转发。这几条路径不能少，否则「同步」和「朗读」会挂。
+
+## 日常更新（推荐：走 Gitea CI）
+
+1. 本地改完，推到 Gitea 的 `main`。
+2. Gitea Actions 自动执行 `.gitea/workflows/deploy.yml`：
+   拉代码 → `npm ci` → `npm run build` → `rsync dist/ /srv/tinydo-web/` → 健康检查。
+3. nginx 读到的是新文件，**不用重启容器**。手机上重新打开（或下拉刷新）就是新版；
+   Service Worker 会清掉旧缓存。
+
+前提（一次性，已配好）：
+
+- `gitea-runner` 用户对 `/srv/tinydo-web` 有写权限；
+- Gitea 仓库可匿名读（CI 从 `127.0.0.1:28777` clone）；
+- runner 标签是 `host`（host 执行器，有 node 22，没有 docker 权限，所以 CI 不 build 镜像）。
+
+## 手动部署（不依赖 CI）
+
+本地：
+
+```bash
+npm ci
+npm run build
+rsync -az --delete dist/ root@<你的服务器IP>:/srv/tinydo-web/
+ssh root@<你的服务器IP> 'chmod -R a+rX /srv/tinydo-web'
+```
+
+首次在一台新服务器上从零起：
+
+```bash
+# 仓库根目录
+scp deploy/nginx.conf        root@<server>:/etc/tinydo/default.conf
+scp deploy/docker-compose.yml root@<server>:/opt/tinydo/docker-compose.yml
+ssh root@<server> 'mkdir -p /srv/tinydo-web && chmod -R a+rX /srv/tinydo-web && cd /opt/tinydo && docker compose up -d'
+```
+
+也可以完全不挂目录、直接构建镜像（适合丢到任意支持 Docker 的机器）：
+
+```bash
+docker build -f deploy/Dockerfile -t tinydo-web .
+docker run -d --name tinydo-web -p 80:80 tinydo-web
+```
+
+## 换成 HTTPS + 域名（建议）
+
+现在是 IP + HTTP。PWA 的主屏图标、全屏打开都能用，但 HTTP 下：
+
+- Service Worker **不生效**（浏览器只在安全上下文注册），所以断网打不开、也没有离线缓存；
+- 数据明文过网，同步密钥也存浏览器里。
+
+要补齐，只需要一个解析到这台服务器的域名：
+
+1. DNS 加一条 A 记录，比如 `todo.example.com → <你的服务器IP>`；
+2. 安全组放行 443；
+3. 服务器上签证书（nginx 在容器里，宿主机装 certbot 签完把证书挂进去，或者换成 caddy 自动签）。
+
+签完把 `deploy/nginx.conf` 的 `listen 80` 改成 80+443、补 `ssl_certificate`，重启容器即可。
+在 HTTPS 之前，建议先别把同步密钥填进手机版。
+
+## iOS「添加到主屏幕」
+
+1. Safari 打开 `http://<你的服务器IP>/`（等端口放行后）。
+2. 底部 **分享** → **添加到主屏幕** → 名字保持 `TinyDo` → 添加。
+3. 从主屏图标打开就是全屏（没有地址栏），关掉再开数据都在。
+4. 进「设置 → 同步」填七牛云 Kodo 的 Bucket / Region / AK / SK，
+   和电脑端填同一套，点「连接」后自动拉取合并。
+
+> 数据是按浏览器隔离的：**主屏 App 和 Safari 标签页是同一个存储**（同一个站点），
+> 但换浏览器、清空网站数据都会丢。建议偶尔在「设置 → 导出数据」留一份备份。
+
+> iOS 的「7 天不用就清站点存储」规则**不适用于已加到主屏的 Web App**，
+> 所以做成主屏 App 反而比收藏成书签更安全。
+
+## 已知限制
+
+- **AI 面板（小柴）在 Web 上不可用**：浏览器直连 `api.deepseek.com` 会被 CORS 拦，
+  要么走服务端代理（等于开一个能转发任意 API Key 的口子，没做），要么在桌面端用。
+- **外部助手本地 API** 只有 Electron 版有（浏览器里没有本地端口）。
+- TTS 的 `edge` 引擎依赖 `/tts-edge` 反代；反代挂了会自动降级系统语音。
+
+## 排错
+
+```bash
+# 容器状态 / 日志
+ssh root@<server> 'docker ps --filter name=tinydo-web; docker logs --tail 50 tinydo-web'
+
+# 本机直连（绕过安全组，判断是服务问题还是端口没放行）
+ssh root@<server> 'curl -s -o /dev/null -w "%{http_code}\n" http://127.0.0.1/manifest.webmanifest'
+
+# 容器里看到的文件
+ssh root@<server> 'docker exec tinydo-web ls -l /usr/share/nginx/html | head'
+```
+
+- **403**：多半是文件权限（`chmod -R a+rX /srv/tinydo-web`）。CI 用 git checkout 出来是 644，正常。
+- **改了 nginx 配置不生效**：配置只在启动时读，`docker restart tinydo-web`。
+- **手机打开是旧版**：Service Worker 缓存，彻底关掉重开；或 Safari 设置里清该站点数据。

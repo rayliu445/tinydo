@@ -25,6 +25,29 @@ app.mount('#app')
 // 初始化主题
 initTheme()
 
+// ============ Web 版 PWA：注册 Service Worker ============
+// 只在生产 Web（http/https，且非 Electron / Capacitor 原生壳）注册：
+// - dev 下注册会把开发资源也缓存住，改代码看不到更新
+// - Electron 是 file://，Capacitor 有本地壳，都不需要 SW
+function setupServiceWorker() {
+  if (!import.meta.env.PROD) return
+  if (!('serviceWorker' in navigator)) return
+  if (typeof location === 'undefined') return
+  const secure = location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1'
+  if (!secure) return
+  if ((window as any).electronAPI) return
+  const cap = (window as any).Capacitor
+  if (cap?.isNativePlatform?.()) return
+
+  window.addEventListener('load', () => {
+    navigator.serviceWorker
+      .register('./sw.js')
+      .catch((err) => console.warn('[PWA] Service Worker 注册失败（不影响使用）:', err))
+  })
+}
+
+setupServiceWorker()
+
 // ============ 外部助手（DSH / CLI）本地桥接 ============
 // 主进程在 127.0.0.1 起 HTTP 服务，请求经 IPC 到这里 → services/local-api.ts → 真实数据层。
 // 这一层只做「接活 → 交给 local-api → 回结果」，业务语义全部复用现有 store。

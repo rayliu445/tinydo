@@ -1,0 +1,25 @@
+# TinyDo Web 版（云服务器上跑的这套）
+#
+# 目录约定：
+#   /opt/tinydo/docker-compose.yml   ← 本文件
+#   /etc/tinydo/default.conf         ← deploy/nginx.conf
+#   /srv/tinydo-web/                 ← CI 构建产物（dist 的内容）
+#
+# 更新流程：CI 把 dist rsync 到 /srv/tinydo-web，nginx 直接读到新文件，不用重启。
+
+services:
+  tinydo-web:
+    image: nginx:1.27-alpine
+    container_name: tinydo-web
+    restart: unless-stopped
+    ports:
+      - "80:80"
+    volumes:
+      - /srv/tinydo-web:/usr/share/nginx/html:ro
+      - /etc/tinydo:/etc/nginx/conf.d:ro
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/manifest.webmanifest"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+      start_period: 5s
