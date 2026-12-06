@@ -18,7 +18,8 @@ const DEFAULT_REGION = 'cn-east-1'
 // ============ 环境判断 ============
 // - Electron：通过 webSecurity:false 直连七牛
 // - Capacitor 原生（iOS/Android）：用 CapacitorHttp 走原生网络栈（绕过 WKWebView 的 CORS）直连
-// - 浏览器（Web dev / 部署平台）：走同源代理解决 CORS（Vite dev proxy / vercel.json / netlify.toml）
+// - 浏览器（Web dev / 部署平台）：管理 API（rs / up）不返回 CORS 头，走同源代理；
+//   下载地址七牛自带 access-control-allow-origin: *，直接请求桶域名（不要反代，见 read() 里的注释）
 function isElectronEnv(): boolean {
   if (typeof window === 'undefined') return false
   if ((window as any).electronAPI) return true
@@ -34,8 +35,6 @@ const DIRECT = IS_ELECTRON || IS_CAPACITOR_NATIVE
 const RS_API_BASE = DIRECT ? 'https://rs.qiniu.com' : '/qiniu-rs'
 /** 七牛上传 API 基址 */
 const UP_API_BASE = DIRECT ? 'https://up.qiniup.com' : '/qiniu-up'
-/** 下载链接 host 前缀：浏览器把绝对 url 改写为同源代理 /qiniu-dl */
-const DL_HOST_PREFIX = DIRECT ? '' : '/qiniu-dl'
 
 /**
  * 跨平台请求封装：
@@ -145,8 +144,7 @@ async function downloadWithRanges(url: string): Promise<Uint8Array> {
  *
  * - 原生（iOS/Android）：CapacitorHttp 分片 Range 下载（每片 64KB，规避超大
  *   base64 响应）；分片失败回退一次性 CapacitorHttp。
- * - Electron / 浏览器：fetch 直连（Electron 无 CORS；浏览器已由 read() 改写为
- *   同源代理 /qiniu-dl 路径）。
+ * - Electron / 浏览器：fetch 直连（七牛下载响应带 access-control-allow-origin: *）。
  */
 async function downloadFile(url: string): Promise<Uint8Array> {
   if (IS_CAPACITOR_NATIVE) {
@@ -390,14 +388,13 @@ export class KodoProvider implements CloudProvider {
         throw new Error('云端元信息缺少下载地址 (meta.url)')
       }
 
-      // 2. 下载文件内容：
-      //    - 原生/Electron/浏览器：fetch 直连（iovip.qbox.me 有 access-control-allow-origin: *），
-      //      失败自动回退 CapacitorHttp；
-      //    - 浏览器部署环境：走同源代理 /qiniu-dl。
+      // 2. 下载文件内容：直接请求 rs 返回的签名下载地址（桶绑定的域名）。
+      //    - 七牛下载响应自带 access-control-allow-origin: *，浏览器可直连；
+      //    - 【不要】改写成同源 /qiniu-dl 代理：七牛下载按 Host 头分发，
+      //      代理后 Host 变成反代地址，线上实测直接 404 {"error":"no such domain"}，
+      //      同步拉取会永久失败。
       //    统一强制 https（iOS ATS 默认拦截 http 明文请求）。
-      const dlUrl = DL_HOST_PREFIX
-        ? meta.url.replace(/^https?:\/\/[^/]+/, DL_HOST_PREFIX)
-        : meta.url.replace(/^http:/, 'https:')
+      const dlUrl = meta.url.replace(/^http:/, 'https:')
       const bytes = await downloadFile(dlUrl)
       console.log('[Kodo] read: 成功读取云端文件', bytes.length, 'bytes')
       return bytes
