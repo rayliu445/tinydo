@@ -8,15 +8,15 @@
 | 项目 | 值 |
 |------|-----|
 | 服务器 | `<你的服务器IP>`（Ubuntu 22.04，Docker 29） |
-| 容器 | `tinydo-web`（`nginx:1.27-alpine`，映射 `80:80`） |
+| 容器 | `tinydo-web`（`nginx:1.27-alpine`，映射 `8082:80`） |
 | 站点目录 | `/srv/tinydo-web`（CI 把 `dist/` rsync 到这里） |
 | nginx 配置 | `/etc/tinydo/default.conf`（仓库里的 `deploy/nginx.conf`） |
 | compose 文件 | `/opt/tinydo/docker-compose.yml` |
-| 对外地址 | `http://<你的服务器IP>/`（**需要先在腾讯云安全组放行 80 端口**） |
+| 对外地址 | `http://<你的服务器IP>:8082/`（**需要先在腾讯云安全组放行 8082 端口**） |
 
-> ⚠️ 腾讯云默认只放行了 22 / 28777（Gitea）/ 19423（面板）等端口，
-> 80 和 443 目前是关的。控制台 → 轻量应用服务器/云服务器 → 防火墙（安全组）→ 添加规则，
-> 放行 TCP 80（以后要 HTTPS 再放行 443），保存即生效，不用重启任何东西。
+> ⚠️ 腾讯云默认只放行了 22 / 28777（Gitea）/ 19423（面板）等端口。
+> TinyDo 用 **8082**（不占 80，80 留给别的服务）。控制台 → 云服务器/轻量应用服务器 →
+> 防火墙（安全组）→ 添加规则，放行 TCP 8082（以后要 HTTPS 再加 443），保存即生效。
 
 ## 架构（为什么不需要后端）
 
@@ -95,7 +95,7 @@ ssh root@<server> 'mkdir -p /srv/tinydo-web && chmod -R a+rX /srv/tinydo-web && 
 
 ```bash
 docker build -f deploy/Dockerfile -t tinydo-web .
-docker run -d --name tinydo-web -p 80:80 tinydo-web
+docker run -d --name tinydo-web -p 8082:80 tinydo-web
 ```
 
 ## 换成 HTTPS + 域名（建议）
@@ -116,7 +116,7 @@ docker run -d --name tinydo-web -p 80:80 tinydo-web
 
 ## iOS「添加到主屏幕」
 
-1. Safari 打开 `http://<你的服务器IP>/`（等端口放行后）。
+1. Safari 打开 `http://<你的服务器IP>:8082/`（等端口放行后）。
 2. 底部 **分享** → **添加到主屏幕** → 名字保持 `TinyDo` → 添加。
 3. 从主屏图标打开就是全屏（没有地址栏），关掉再开数据都在。
 4. 进「设置 → 同步」填七牛云 Kodo 的 Bucket / Region / AK / SK，
@@ -142,7 +142,7 @@ docker run -d --name tinydo-web -p 80:80 tinydo-web
 ssh root@<server> 'docker ps --filter name=tinydo-web; docker logs --tail 50 tinydo-web'
 
 # 本机直连（绕过安全组，判断是服务问题还是端口没放行）
-ssh root@<server> 'curl -s -o /dev/null -w "%{http_code}\n" http://127.0.0.1/manifest.webmanifest'
+ssh root@<server> 'curl -s -o /dev/null -w "%{http_code}\n" http://127.0.0.1:8082/manifest.webmanifest'
 
 # 容器里看到的文件
 ssh root@<server> 'docker exec tinydo-web ls -l /usr/share/nginx/html | head'

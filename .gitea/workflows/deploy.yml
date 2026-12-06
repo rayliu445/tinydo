@@ -56,6 +56,6 @@ jobs:
       - name: 健康检查
         run: |
           set -euo pipefail
-          curl -fsS -o /dev/null http://127.0.0.1/manifest.webmanifest
-          curl -fsS -o /dev/null http://127.0.0.1/sw.js
+          curl -fsS -o /dev/null http://127.0.0.1:8082/manifest.webmanifest
+          curl -fsS -o /dev/null http://127.0.0.1:8082/sw.js
           echo "✅ 站点已更新"

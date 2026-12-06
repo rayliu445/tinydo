@@ -5,6 +5,7 @@
 #   /etc/tinydo/default.conf         ← deploy/nginx.conf
 #   /srv/tinydo-web/                 ← CI 构建产物（dist 的内容）
 #
+# 对外端口 8082（不占 80，80 留给以后别的服务）；容器内 nginx 还是 80。
 # 更新流程：CI 把 dist rsync 到 /srv/tinydo-web，nginx 直接读到新文件，不用重启。
 
 services:
@@ -13,7 +14,7 @@ services:
     container_name: tinydo-web
     restart: unless-stopped
     ports:
-      - "80:80"
+      - "8082:80"
     volumes:
       - /srv/tinydo-web:/usr/share/nginx/html:ro
       - /etc/tinydo:/etc/nginx/conf.d:ro
