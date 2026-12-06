@@ -1,6 +1,6 @@
 {
   "name": "tinydo",
-  "version": "0.1.35",
+  "version": "0.1.36",
   "scripts": {
     "dev": "vite",
     "stop": "kill $(lsof -ti:3000)",

@@ -1,5 +1,5 @@
 <template>
-  <div class="flex flex-col h-full min-h-0">
+  <div class="flex flex-col min-h-full">
     <!-- 星期头 -->
     <div class="grid grid-cols-7 mb-2 shrink-0">
       <div
