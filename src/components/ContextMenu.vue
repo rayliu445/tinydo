@@ -2,7 +2,7 @@
   <Teleport to="body">
     <template v-if="contextMenu.visible">
       <!-- 遮罩：点击 / 右键任意处关闭 -->
-      <div class="fixed inset-0 z-[900]" @click="hide" @contextmenu.prevent="hide" />
+      <div class="fixed inset-0 z-[900]" @click="hide" @contextmenu.prevent="hideContextMenu(true)" />
       <!-- 菜单 -->
       <div
         class="fixed z-[910] min-w-[170px] py-1 rounded-lg shadow-lg border"
@@ -57,7 +57,7 @@ function hide() {
 }
 
 function run(item: { handler: () => void }) {
-  hide()
+  hideContextMenu(true)
   item.handler()
 }
 </script>
