@@ -80,6 +80,7 @@ import { ref, computed } from 'vue'
 import { useTodoStore } from '../../stores/todo'
 import type { Todo } from '../../stores/todo'
 import { useLongPress } from '../../composables/useLongPress'
+import { sortByPriorityDesc } from '../../services/priority-style'
 
 const props = defineProps<{
   currentDate: Date
@@ -152,7 +153,7 @@ const dayInfo = computed(() => {
     dayNum: d.getDate(),
     month: d.getMonth() + 1,
     weekName: weekNames[d.getDay()],
-    todos: props.todos.filter(t => t.dueDate && t.dueDate.slice(0, 10) === ds),
+    todos: sortByPriorityDesc(props.todos.filter(t => t.dueDate && t.dueDate.slice(0, 10) === ds)),
   }
 })
 

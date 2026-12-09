@@ -66,6 +66,7 @@
 import { computed, ref } from 'vue'
 import type { Todo } from '../../stores/todo'
 import { useLongPress } from '../../composables/useLongPress'
+import { sortByPriorityDesc } from '../../services/priority-style'
 
 const props = defineProps<{
   currentDate: Date
@@ -163,6 +164,7 @@ const weekDays = computed(() => {
       todoMap.get(dateKey)!.push(todo)
     }
   }
+  for (const [k, list] of todoMap) todoMap.set(k, sortByPriorityDesc(list))
 
   for (let i = 0; i < 7; i++) {
     const d = new Date(start)

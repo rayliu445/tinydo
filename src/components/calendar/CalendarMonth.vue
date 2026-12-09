@@ -72,6 +72,7 @@
 import { computed, ref } from 'vue'
 import type { Todo } from '../../stores/todo'
 import { useLongPress } from '../../composables/useLongPress'
+import { sortByPriorityDesc } from '../../services/priority-style'
 
 const props = defineProps<{
   currentDate: Date
@@ -171,6 +172,8 @@ const calendarCells = computed(() => {
       todoMap.get(dateKey)!.push(todo)
     }
   }
+  // 每天内部按优先级从高到低（截断前的顺序决定了「只显示前 4 条」显示哪 4 条）
+  for (const [k, list] of todoMap) todoMap.set(k, sortByPriorityDesc(list))
 
   while (current <= endDate) {
     const dateStr = formatDateStr(current)

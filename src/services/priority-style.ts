@@ -11,3 +11,11 @@ export function prioBorderColor(priority?: number): string | undefined {
     default: return undefined
   }
 }
+
+/**
+ * 按优先级从高到低排序（日历里每天的条目用）。
+ * 同优先级保持传入顺序；不改原数组。
+ */
+export function sortByPriorityDesc<T extends { priority?: number }>(todos: T[]): T[] {
+  return [...todos].sort((a, b) => (b.priority ?? 0) - (a.priority ?? 0))
+}
