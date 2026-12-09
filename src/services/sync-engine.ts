@@ -12,6 +12,7 @@ import type { CloudProvider, SyncConfig, SyncState, SyncResult } from './provide
 import { DEFAULT_SYNC_CONFIG } from './providers/types'
 import { getDataAccess, type Todo, type AiThread } from './data-access'
 import { fromJS, loadDoc, saveDoc, getDocSnapshot } from './crdt-doc'
+import { mergeTodosByUpdatedAt } from './todo-merge'
 
 export class SyncEngine {
   private provider: CloudProvider | null = null
