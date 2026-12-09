@@ -58,6 +58,8 @@ export interface DataAccess {
   saveAiThread(thread: AiThread): void
   replaceAllAiThreads(threads: AiThread[]): void
   save(): Promise<void>
+  /** 跳过防抖立即落盘 */
+  flush(): Promise<void>
   exportJSON(): string
   importJSON(json: string): { count: number }
   importFromLegacy(data: { todos: any[] }): { count: number }
@@ -70,6 +72,29 @@ class SqliteDataAccess implements DataAccess {
   private _initialized = false
   private persistTimer: number | null = null
   private storageKey = 'todo-sqlite-db'
+
+  constructor() {
+    // 手机端（尤其 iOS 主屏 App）随时会被系统冻结/杀掉，
+    // 300ms 的落盘防抖可能来不及执行，勾选就丢了。
+    // 页面转入后台 / 即将卸载时立刻落盘，别等防抖。
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'hidden') void this.save()
+      })
+    }
+    if (typeof window !== 'undefined') {
+      window.addEventListener('pagehide', () => { void this.save() })
+    }
+  }
+
+  /** 立刻落盘（跳过防抖），用于页面隐藏/关键操作后 */
+  async flush(): Promise<void> {
+    if (this.persistTimer) {
+      clearTimeout(this.persistTimer)
+      this.persistTimer = null
+    }
+    await this.save()
+  }
 
   async initialize(): Promise<void> {
     if (this._initialized) return

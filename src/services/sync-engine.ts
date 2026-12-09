@@ -530,23 +530,6 @@ function sameAiThreads(a: AiThread[], b: AiThread[]): boolean {
  *
  * ISO 时间字符串可直接按字典序比较。
  */
-function mergeTodosByUpdatedAt<T extends { id: string; updatedAt?: string }>(
-  local: T[],
-  cloud: T[],
-): T[] {
-  const byId = new Map<string, T>()
-  for (const t of local) byId.set(t.id, t)
-  for (const t of cloud) {
-    const existing = byId.get(t.id)
-    if (!existing) {
-      byId.set(t.id, t)
-    } else if ((t.updatedAt || '') > (existing.updatedAt || '')) {
-      byId.set(t.id, t)
-    }
-  }
-  return Array.from(byId.values())
-}
-
 // ============ 单例 ============
 
 let syncEngineInstance: SyncEngine | null = null

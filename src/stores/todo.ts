@@ -219,7 +219,12 @@ export const useTodoStore = defineStore('todo', () => {
         da.updateTodo(cid, { completed: newCompleted, completedTime } as any)
       }
       refreshTodos()
-      getSyncEngine().scheduleWrite()
+      // 勾选完成是「一次性动作」，立刻落盘 + 立刻上云：
+      // 手机上勾完就切走/锁屏的话，防抖还没到，改动会丢在那里传不上去
+      void da.flush()
+      const engine = getSyncEngine()
+      engine.scheduleWrite()
+      void engine.syncNow().catch((e) => console.error('[Sync] 完成后立即同步失败', e))
     } catch (err) {
       console.error('切换待办事项失败:', err)
     }
