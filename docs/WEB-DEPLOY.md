@@ -9,8 +9,8 @@
 |------|-----|
 | 服务器 | `<你的服务器IP>`（Ubuntu 22.04，Docker） |
 | 容器 | `tinydo-web`（`nginx:1.27-alpine`，映射 `8082:80`） |
-| 站点目录 | `/srv/tinydo-web`（CI 把 `dist/` rsync 到这里） |
-| nginx 配置 | `/etc/tinydo/default.conf`（仓库里的 `deploy/nginx.conf`） |
+| 站点目录 | `/opt/projects/tinydo/web`（CI 把 `dist/` rsync 到这里） |
+| nginx 配置 | `/opt/projects/tinydo/nginx/default.conf`（仓库里的 `deploy/nginx.conf`） |
 | compose 文件 | `/opt/tinydo/docker-compose.yml` |
 | 对外地址 | `http://<你的服务器IP>:8082/`（**需要先在云厂商安全组放行 8082 端口**） |
 
@@ -44,13 +44,13 @@
 
 1. 本地改完，推到 Gitea 的 `main`。
 2. Gitea Actions 自动执行 `.gitea/workflows/deploy.yml`：
-   拉代码 → `npm ci` → `npm run build` → `rsync dist/ /srv/tinydo-web/` → 健康检查。
+   拉代码 → `npm ci` → `npm run build` → `rsync dist/ /opt/projects/tinydo/web/` → 健康检查。
 3. nginx 读到的是新文件，**不用重启容器**。手机上重新打开（或下拉刷新）就是新版；
    Service Worker 会清掉旧缓存。
 
 前提（一次性，已配好）：
 
-- `gitea-runner` 用户对 `/srv/tinydo-web` 有写权限；
+- `gitea-runner` 用户对 `/opt/projects/tinydo/web` 有写权限；
 - 仓库里配了 Actions secret `CI_CLONE_TOKEN`（只读 token；Gitea 开了「必须登录才能看仓库」，
   匿名 clone 会被 401，所以 CI 用它检出代码）；
 - runner 标签是 `host`（host 执行器，有 node 22，没有 docker 权限，所以 CI 不 build 镜像）；
@@ -77,7 +77,7 @@ git push gitea main      # 用户名 liulei，密码用 Gitea 的访问令牌（
 > CI 只发布 `dist/`。**改 `deploy/nginx.conf` 不会自动生效**，需要手动推上去并重启容器：
 
 ```bash
-scp deploy/nginx.conf root@<你的服务器IP>:/etc/tinydo/default.conf
+scp deploy/nginx.conf root@<你的服务器IP>:/opt/projects/tinydo/nginx/default.conf
 ssh root@<你的服务器IP> 'docker restart tinydo-web'
 ```
 
@@ -86,17 +86,17 @@ ssh root@<你的服务器IP> 'docker restart tinydo-web'
 ```bash
 npm ci
 npm run build
-rsync -az --delete dist/ root@<你的服务器IP>:/srv/tinydo-web/
-ssh root@<你的服务器IP> 'chmod -R a+rX /srv/tinydo-web'
+rsync -az --delete dist/ root@<你的服务器IP>:/opt/projects/tinydo/web/
+ssh root@<你的服务器IP> 'chmod -R a+rX /opt/projects/tinydo/web'
 ```
 
 首次在一台新服务器上从零起：
 
 ```bash
 # 仓库根目录
-scp deploy/nginx.conf        root@<server>:/etc/tinydo/default.conf
+scp deploy/nginx.conf        root@<server>:/opt/projects/tinydo/nginx/default.conf
 scp deploy/docker-compose.yml root@<server>:/opt/tinydo/docker-compose.yml
-ssh root@<server> 'mkdir -p /srv/tinydo-web && chmod -R a+rX /srv/tinydo-web && cd /opt/tinydo && docker compose up -d'
+ssh root@<server> 'mkdir -p /opt/projects/tinydo/web && chmod -R a+rX /opt/projects/tinydo/web && cd /opt/tinydo && docker compose up -d'
 ```
 
 也可以完全不挂目录、直接构建镜像（适合丢到任意支持 Docker 的机器）：
@@ -156,6 +156,6 @@ ssh root@<server> 'curl -s -o /dev/null -w "%{http_code}\n" http://127.0.0.1:808
 ssh root@<server> 'docker exec tinydo-web ls -l /usr/share/nginx/html | head'
 ```
 
-- **403**：多半是文件权限（`chmod -R a+rX /srv/tinydo-web`）。CI 用 git checkout 出来是 644，正常。
+- **403**：多半是文件权限（`chmod -R a+rX /opt/projects/tinydo/web`）。CI 用 git checkout 出来是 644，正常。
 - **改了 nginx 配置不生效**：配置只在启动时读，`docker restart tinydo-web`。
 - **手机打开是旧版**：Service Worker 缓存，彻底关掉重开；或 Safari 设置里清该站点数据。

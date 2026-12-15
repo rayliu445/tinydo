@@ -1,9 +1,9 @@
 # Gitea Actions：推 main 就构建并发布到本机站点目录
 #
 # 前提（服务器一次性配好，见 docs/WEB-DEPLOY.md）：
-#   - gitea-runner 用户对 /srv/tinydo-web 有写权限
+#   - gitea-runner 用户对 /opt/projects/tinydo/web 有写权限
 #   - 仓库里配了 Actions secret `CI_CLONE_TOKEN`（只读 token，用于检出代码）
-#   - tinydo-web 容器已跑起来（nginx 挂 /srv/tinydo-web）
+#   - tinydo-web 容器已跑起来（nginx 挂 /opt/projects/tinydo/web）
 #
 # 不用 docker build：runner 没有 docker 组权限，只做「构建 → rsync」最省事也最快。
 
@@ -51,7 +51,7 @@ jobs:
       - name: 发布到站点目录
         run: |
           set -euo pipefail
-          rsync -a --delete /tmp/tinydo-ci/dist/ /srv/tinydo-web/
+          rsync -a --delete /tmp/tinydo-ci/dist/ /opt/projects/tinydo/web/
 
       - name: 健康检查
         run: |
