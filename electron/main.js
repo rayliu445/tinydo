@@ -772,7 +772,13 @@ function createTray() {
       icon = nativeImage.createFromPath(trayIconPath('icon.png')).resize({ width: 16, height: 16 })
     }
     tray = new Tray(icon)
-    tray.setToolTip('TinyDo')
+    // macOS 27 上给菜单栏图标设静态 tooltip 会偶发残留：鼠标移开后「TinyDo」
+    // 气泡仍浮在桌面最上层且点不掉（AppKit 没有回收提示窗口，Electron 也清不了）。
+    // macOS 不注册悬停提示；菜单栏图标本身、左键打开、右键菜单都不受影响。
+    // Windows 的托盘提示没有这个问题，保留。
+    if (process.platform !== 'darwin') {
+      tray.setToolTip('TinyDo')
+    }
 
     trayTodayItem = new MenuItem({ label: '', enabled: false })
     const menu = Menu.buildFromTemplate([
