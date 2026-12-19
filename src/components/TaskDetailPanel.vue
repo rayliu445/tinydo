@@ -46,17 +46,11 @@
       <!-- 内容（主要编辑区域，占大空间） -->
       <div>
         <label class="block text-xs font-medium mb-1" :style="{ color: 'var(--text-secondary)' }">内容</label>
-        <textarea
+        <RichTextEditor
+          :key="target.id"
           v-model="editContent"
-          rows="14"
-          placeholder="任务详细内容..."
-          class="w-full px-3 py-2 text-sm rounded-lg border outline-none transition-all duration-150 resize-y min-h-[300px] leading-relaxed"
-          :style="{
-            backgroundColor: 'var(--bg-app)',
-            borderColor: 'var(--border-color)',
-            color: 'var(--text-primary)',
-          }"
-        ></textarea>
+          :placeholder="isNote ? '写下笔记内容…' : '任务详细内容…'"
+        />
       </div>
       <!-- 完成状态 + 优先级（笔记不显示任务属性） -->
       <div v-if="!isNote" class="flex items-center gap-4">
@@ -229,13 +223,16 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch } from 'vue'
+import { ref, computed, watch, defineAsyncComponent } from 'vue'
 import { useTodoStore, sortWithHierarchy } from '../stores/todo'
 import { useAiChatStore } from '../stores/ai-chat'
 import { useSettingsStore } from '../stores/settings'
 import { prioBorderColor } from '../services/priority-style'
 import { storeToRefs } from 'pinia'
 import AppIcon from './icons/AppIcon.vue'
+
+// 富文本编辑器（Tiptap）体积不小，选中任务/笔记时再按需加载，不拖慢首屏。
+const RichTextEditor = defineAsyncComponent(() => import('./RichTextEditor.vue'))
 
 const todoStore = useTodoStore()
 const aiChat = useAiChatStore()

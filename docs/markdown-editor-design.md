@@ -1,6 +1,7 @@
 # Markdown 编辑器（滴答式）设计与任务规划
 
-> 状态：规划完成，待实施 · 决策依据：`docs/adr/0005-markdown-content-contract.md`
+> 状态：Phase 0 / Phase 1 已实施（v0.1.41）；Phase 2（图片）待实施
+> 决策依据：`docs/adr/0005-markdown-content-contract.md`
 > 取证依据：`docs/research/ticktick-editor-reverse-engineering.md`
 
 ## 一、目标
@@ -80,3 +81,14 @@ content 中插入占位 ![](tinydo-attachment://<id>)         │
 
 - content 存 HTML 或 Tiptap JSON（破坏契约，ADR-0005 已否决）
 - 把图片 base64 内嵌 content（搜索/AI 污染，ADR-0005 已否决）
+
+## 六、实施记录（v0.1.41）
+
+- `src/services/markdown-text.ts`：Markdown → 纯文本剥离层，供列表预览 / 任务与笔记搜索使用
+- `src/services/rich-text.ts`：Tiptap 2.x + `tiptap-markdown` 统一配置，content 仍存取 Markdown
+- `src/components/RichTextEditor.vue`：任务 / 笔记共用的详情富文本编辑器（工具栏 + Markdown 快捷输入）
+- `TaskDetailPanel.vue`：内容区从 `<textarea>` 换成富文本编辑器，按需懒加载
+- 存量笔记的单个换行按 `breaks` 处理为硬换行；只有 CR 的旧内容可正常打开
+- 存量任务里的 `![image](相对路径)` 图片引用原样保留；图片插入 / 附件库 / 同步仍属 Phase 2
+- 编辑器 / 剥离层自检：`npm run selftest:rich-text`、`npm run selftest:markdown`
+- 图片附件（2.x 的附件库、压缩、云同步）未包含在本期

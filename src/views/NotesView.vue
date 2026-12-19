@@ -97,7 +97,7 @@
               class="text-xs mt-1 whitespace-pre-wrap line-clamp-2"
               :style="{ color: 'var(--text-tertiary)' }"
             >
-              {{ note.content }}
+              {{ markdownToPlainText(note.content) }}
             </div>
             <div v-if="note.completedTime" class="text-xs mt-1" :style="{ color: 'var(--text-tertiary)' }">
               归档于 {{ formatDate(note.completedTime) }}
@@ -140,6 +140,7 @@ import { storeToRefs } from 'pinia'
 import AppIcon from '../components/icons/AppIcon.vue'
 import { showContextMenu, type ContextMenuItem } from '../stores/context-menu'
 import EmptyState from '../components/EmptyState.vue'
+import { markdownToPlainText } from '../services/markdown-text'
 
 const todoStore = useTodoStore()
 const { todos } = storeToRefs(todoStore)

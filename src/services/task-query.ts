@@ -6,6 +6,7 @@
  */
 
 import { sortWithHierarchy, type Todo, type SortOrder } from '../stores/todo'
+import { markdownIncludes } from './markdown-text'
 
 export type TaskView = 'inbox' | 'today' | 'next7' | 'completed' | 'all'
 
@@ -84,7 +85,7 @@ export function queryTasks(todos: Todo[], query: TaskQuery = {}): Todo[] {
 
   if (query.search?.trim()) {
     const q = query.search.trim().toLowerCase()
-    list = list.filter(t => t.title.toLowerCase().includes(q))
+    list = list.filter(t => t.title.toLowerCase().includes(q) || markdownIncludes(t.content, q))
   }
   if (query.list) list = list.filter(t => t.list === query.list)
   if (query.tag) list = list.filter(t => (t.tags ?? []).includes(query.tag as string))
@@ -133,7 +134,7 @@ export function queryNotes(todos: Todo[], query: NoteQuery = {}): Todo[] {
   if (query.search?.trim()) {
     const q = query.search.trim().toLowerCase()
     list = list.filter(t =>
-      t.title.toLowerCase().includes(q) || (t.content ?? '').toLowerCase().includes(q))
+      t.title.toLowerCase().includes(q) || markdownIncludes(t.content, q))
   }
 
   const timeKey = (t: Todo) => (query.archived === true ? (t.completedTime || t.createdAt) : t.createdAt) || ''

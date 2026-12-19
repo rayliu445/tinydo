@@ -290,6 +290,7 @@ import { ref, onMounted, computed, watch, nextTick } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useTodoStore, sortWithHierarchy, type Todo } from '../stores/todo'
 import { queryTasks } from '../services/task-query'
+import { markdownIncludes } from '../services/markdown-text'
 import { prioBorderColor } from '../services/priority-style'
 import { storeToRefs } from 'pinia'
 import AppIcon from '../components/icons/AppIcon.vue'
@@ -428,7 +429,10 @@ const filteredTodos = computed(() => {
   if (currentView.value === 'search') {
     const query = searchQuery.value.toLowerCase().trim()
     if (!query) return []
-    return applyCollapse(sortWithHierarchy(todos.value.filter(t => t.title.toLowerCase().includes(query)), sortOrder.value))
+    return applyCollapse(sortWithHierarchy(
+      todos.value.filter(t => t.title.toLowerCase().includes(query) || markdownIncludes(t.content, query)),
+      sortOrder.value,
+    ))
   }
 
   // 其他视图：与外部助手（本地 API → CLI → DSH 插件）共用同一份查询语义（services/task-query.ts），
