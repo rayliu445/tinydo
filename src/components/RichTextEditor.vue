@@ -138,12 +138,28 @@
       </div>
     </div>
 
+    <div v-if="linkOpen" class="rte-linkbar">
+      <input
+        ref="linkInputRef"
+        v-model="linkUrl"
+        type="text"
+        placeholder="https://example.com"
+        aria-label="链接地址"
+        @keydown.enter.prevent="applyLink"
+        @keydown.esc.prevent="closeLink"
+      />
+      <button type="button" class="rte-btn rte-btn-text" @click="applyLink">确定</button>
+      <button v-if="active('link')" type="button" class="rte-btn rte-btn-text" @click="removeLink">移除</button>
+      <button type="button" class="rte-btn rte-btn-text" @click="closeLink">取消</button>
+      <div v-if="linkError" class="rte-linkerror">{{ linkError }}</div>
+    </div>
+
     <EditorContent :editor="editor" class="rte-body" />
   </div>
 </template>
 
 <script setup lang="ts">
-import { watch } from 'vue'
+import { ref, watch, nextTick } from 'vue'
 import { useEditor, EditorContent } from '@tiptap/vue-3'
 import { createRichTextExtensions } from '../services/rich-text'
 
@@ -160,6 +176,10 @@ const emit = defineEmits<{
 }>()
 
 const headingLevels = [1, 2, 3] as const
+const linkOpen = ref(false)
+const linkUrl = ref('')
+const linkError = ref('')
+const linkInputRef = ref<HTMLInputElement | null>(null)
 
 function getMarkdown(ed: any): string {
   return ed?.storage?.markdown?.getMarkdown?.() ?? ''
@@ -225,20 +245,46 @@ function toggleHeading(level: 1 | 2 | 3) {
 function editLink() {
   const ed = editor.value
   if (!ed) return
-  const previousUrl = String(ed.getAttributes('link').href || '')
-  const input = window.prompt('链接地址（留空可取消链接）', previousUrl)
-  if (input === null) return
-  const raw = input.trim()
+  linkUrl.value = String(ed.getAttributes('link').href || '')
+  linkError.value = ''
+  linkOpen.value = true
+  // Electron 不支持 window.prompt，链接地址在编辑器下方用内联输入框编辑。
+  nextTick(() => {
+    linkInputRef.value?.focus()
+    linkInputRef.value?.select()
+  })
+}
+
+function closeLink() {
+  linkOpen.value = false
+  linkError.value = ''
+  editor.value?.commands.focus()
+}
+
+function removeLink() {
+  editor.value?.chain().focus().extendMarkRange('link').unsetLink().run()
+  linkOpen.value = false
+  linkError.value = ''
+}
+
+function applyLink() {
+  const ed = editor.value
+  if (!ed) return
+  const raw = linkUrl.value.trim()
   if (!raw) {
     ed.chain().focus().extendMarkRange('link').unsetLink().run()
+    linkOpen.value = false
+    linkError.value = ''
     return
   }
   // 没写协议的按 https 处理（比如 example.com）
   const href = /^[a-z][a-z0-9+.-]*:/i.test(raw) ? raw : `https://${raw}`
   if (!/^(https?:\/\/|mailto:)/i.test(href)) {
-    window.alert('只支持 http、https 或 mailto 链接')
+    linkError.value = '只支持 http、https 或 mailto 链接'
     return
   }
   ed.chain().focus().extendMarkRange('link').setLink({ href }).run()
+  linkOpen.value = false
+  linkError.value = ''
 }
 </script>

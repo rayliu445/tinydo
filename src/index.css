@@ -328,6 +328,38 @@ input:focus, select:focus, textarea:focus {
   background-color: rgba(232, 140, 49, 0.35);
   color: var(--text-primary);
 }
+.rte-linkbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  padding: 6px;
+  border-bottom: 1px solid var(--border-color);
+  background-color: var(--bg-card);
+}
+.rte-linkbar input {
+  flex: 1 1 140px;
+  min-width: 0;
+  height: 26px;
+  padding: 0 7px;
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
+  background-color: var(--bg-app);
+  color: var(--text-primary);
+  font-size: 12px;
+  outline: none;
+}
+.rte-linkbar input:focus {
+  border-color: var(--text-secondary) !important;
+  box-shadow: none !important;
+}
+.rte-linkerror {
+  flex-basis: 100%;
+  padding: 2px 3px 0;
+  color: #e74c3c;
+  font-size: 11px;
+  line-height: 1.4;
+}
 
 .rich-editor-content {
   position: relative;
